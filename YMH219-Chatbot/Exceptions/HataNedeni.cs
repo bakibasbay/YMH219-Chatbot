@@ -9,6 +9,9 @@ public enum HataNedeni
     /// <summary>Önceki yanıt sürerken yeni bir işlem istendi.</summary>
     GonderimSuruyor,
 
+    /// <summary>Yeniden oluşturulacak bir model yanıtı yok.</summary>
+    YanitYok,
+
     /// <summary>appsettings.json eksik, bozuk ya da değerleri geçersiz.</summary>
     AyarHatasi,
 

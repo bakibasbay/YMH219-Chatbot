@@ -30,4 +30,12 @@ public interface IChatServisi : IDisposable
     /// <exception cref="SohbetHatasi">Boş mesaj, ağ, zaman aşımı, HTTP ya da bozuk yanıt hatası.</exception>
     /// <exception cref="OperationCanceledException">Kullanıcı gönderimi durdurdu.</exception>
     IAsyncEnumerable<string> GonderAsync(string mesaj, CancellationToken iptal = default);
+
+    /// <summary>
+    /// Son soruyu yeniden gönderir ve yeni yanıtı akış halinde verir.
+    /// Başarısız olur ya da durdurulursa önceki soru-yanıt çifti geri yüklenir.
+    /// </summary>
+    /// <exception cref="SohbetHatasi">Yeniden oluşturulacak yanıt yoksa ya da gönderim başarısız olursa.</exception>
+    /// <exception cref="OperationCanceledException">Kullanıcı gönderimi durdurdu.</exception>
+    IAsyncEnumerable<string> SonYanitiYenidenOlusturAsync(CancellationToken iptal = default);
 }

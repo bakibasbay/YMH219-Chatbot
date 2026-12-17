@@ -142,6 +142,36 @@ public sealed class ChatServisi : IChatServisi
     }
 
     /// <inheritdoc />
+    public async IAsyncEnumerable<string> SonYanitiYenidenOlusturAsync([EnumeratorCancellation] CancellationToken iptal = default)
+    {
+        SohbetOturumu oturum = _aktifOturum
+            ?? throw new InvalidOperationException("Önce bir sohbet oturumu seçilmelidir.");
+        if (GonderimSuruyor)
+            throw new SohbetHatasi(HataNedeni.GonderimSuruyor, "Önceki yanıt henüz tamamlanmadı. Bekleyin ya da durdurun.");
+
+        List<Mesaj> mesajlar = oturum.Mesajlar;
+        if (mesajlar.Count < 2 || mesajlar[^1].Rol != Rol.Model || mesajlar[^2].Rol != Rol.Kullanici)
+            throw new SohbetHatasi(HataNedeni.YanitYok, "Yeniden oluşturulacak bir yanıt yok.");
+
+        Mesaj eskiSoru = mesajlar[^2];
+        Mesaj eskiYanit = mesajlar[^1];
+        mesajlar.RemoveRange(mesajlar.Count - 2, 2);
+        bool basarili = false;
+        try
+        {
+            await foreach (string parca in GonderAsync(eskiSoru.Metin, iptal).ConfigureAwait(false))
+                yield return parca;
+            basarili = true;
+        }
+        finally
+        {
+            // Yeni yanıt alınamadıysa eski soru-yanıt çifti kaybolmasın.
+            if (!basarili)
+                mesajlar.AddRange([eskiSoru, eskiYanit]);
+        }
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         if (_kapatildi)
