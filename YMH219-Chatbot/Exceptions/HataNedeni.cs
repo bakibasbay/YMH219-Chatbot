@@ -12,6 +12,9 @@ public enum HataNedeni
     /// <summary>Yeniden oluşturulacak bir model yanıtı yok.</summary>
     YanitYok,
 
+    /// <summary>Sohbet ya da ayar dosyası okunamadı veya yazılamadı.</summary>
+    DosyaHatasi,
+
     /// <summary>appsettings.json eksik, bozuk ya da değerleri geçersiz.</summary>
     AyarHatasi,
 
