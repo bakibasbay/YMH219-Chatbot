@@ -172,6 +172,34 @@ public sealed class ChatServisi : IChatServisi
     }
 
     /// <inheritdoc />
+    public void GecmisiTemizle()
+    {
+        SohbetOturumu oturum = _aktifOturum
+            ?? throw new InvalidOperationException("Önce bir sohbet oturumu seçilmelidir.");
+        if (GonderimSuruyor)
+            throw new SohbetHatasi(HataNedeni.GonderimSuruyor, "Yanıt sürerken sohbet temizlenemez.");
+        oturum.Mesajlar.Clear();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ModelleriListeleAsync(CancellationToken iptal = default)
+    {
+        ObjectDisposedException.ThrowIf(_kapatildi, this);
+        using var zamanAsimi = new CancellationTokenSource(Ayarlar.ZamanAsimi);
+        using var birlesik = CancellationTokenSource.CreateLinkedTokenSource(iptal, zamanAsimi.Token);
+        CancellationToken token = birlesik.Token;
+
+        using var istek = new HttpRequestMessage(HttpMethod.Get, $"{Ayarlar.Endpoint}?pageSize=1000");
+        istek.Headers.Add(ApiAnahtariBasligi, Ayarlar.ApiKey);
+        using HttpResponseMessage yanit = await KorumaliAsync(() => _http.SendAsync(istek, token), iptal).ConfigureAwait(false);
+        if (!yanit.IsSuccessStatusCode)
+            throw await DurumHatasiOlusturAsync(yanit, token, iptal).ConfigureAwait(false);
+
+        string govde = await KorumaliAsync(() => yanit.Content.ReadAsStringAsync(token), iptal).ConfigureAwait(false);
+        return ModelListesiniCoz(govde);
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         if (_kapatildi)
@@ -256,6 +284,42 @@ public sealed class ChatServisi : IChatServisi
             throw new SohbetHatasi(HataNedeni.BozukYanit, "Gemini'den gelen yanıt çözümlenemedi (bozuk veri).", ex);
         }
     }
+
+    /// <summary>{"models":[{"name":"models/...","supportedGenerationMethods":[...]}]} yanıtından Gemini model adlarını çıkarır.</summary>
+    private static IReadOnlyList<string> ModelListesiniCoz(string govde)
+    {
+        const string OnEk = "models/";
+        try
+        {
+            using JsonDocument belge = JsonDocument.Parse(govde);
+            var adlar = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (belge.RootElement.TryGetProperty("models", out JsonElement modeller))
+            {
+                foreach (JsonElement model in modeller.EnumerateArray())
+                {
+                    string? ad = model.TryGetProperty("name", out JsonElement n) ? n.GetString() : null;
+                    bool metinUretir = model.TryGetProperty("supportedGenerationMethods", out JsonElement yontemler) &&
+                                       yontemler.EnumerateArray().Any(y => y.GetString() == "generateContent");
+                    if (ad is null || !metinUretir)
+                        continue;
+                    if (ad.StartsWith(OnEk, StringComparison.Ordinal))
+                        ad = ad[OnEk.Length..];
+                    if (ad.StartsWith("gemini", StringComparison.OrdinalIgnoreCase) && !SohbetDisiModel(ad))
+                        adlar.Add(ad);
+                }
+            }
+            return adlar.ToList();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            throw new SohbetHatasi(HataNedeni.BozukYanit, "Model listesi çözümlenemedi (bozuk veri).", ex);
+        }
+    }
+
+    /// <summary>Görsel, ses, transkripsiyon gibi sohbet için uygun olmayan modelleri ayıklar.</summary>
+    private static bool SohbetDisiModel(string ad) =>
+        new[] { "tts", "image", "transcribe", "robotics", "computer-use", "banana" }
+            .Any(k => ad.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Başarısız HTTP durumunu kullanıcıya uygun Türkçe bir <see cref="SohbetHatasi"/>'na çevirir.</summary>
     private async Task<SohbetHatasi> DurumHatasiOlusturAsync(HttpResponseMessage yanit, CancellationToken token, CancellationToken iptal)

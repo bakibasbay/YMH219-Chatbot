@@ -38,4 +38,12 @@ public interface IChatServisi : IDisposable
     /// <exception cref="SohbetHatasi">Yeniden oluşturulacak yanıt yoksa ya da gönderim başarısız olursa.</exception>
     /// <exception cref="OperationCanceledException">Kullanıcı gönderimi durdurdu.</exception>
     IAsyncEnumerable<string> SonYanitiYenidenOlusturAsync(CancellationToken iptal = default);
+
+    /// <summary>Aktif oturumun tüm mesajlarını siler; asistan önceki bağlamı artık görmez.</summary>
+    /// <exception cref="SohbetHatasi">Yanıt sürerken çağrılırsa.</exception>
+    void GecmisiTemizle();
+
+    /// <summary>Anahtarın erişebildiği, metin üretebilen Gemini modellerinin adlarını getirir.</summary>
+    /// <exception cref="SohbetHatasi">Ağ, yetki ya da bozuk yanıt hatası.</exception>
+    Task<IReadOnlyList<string>> ModelleriListeleAsync(CancellationToken iptal = default);
 }
