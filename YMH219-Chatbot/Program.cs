@@ -1,11 +1,39 @@
-﻿namespace YMH219Chatbot;
+﻿using YMH219Chatbot.Exceptions;
+using YMH219Chatbot.Services;
+using YMH219Chatbot.UI;
+
+namespace YMH219Chatbot;
 
 internal static class Program
 {
     [STAThread]
     private static void Main()
     {
+        // Yakalanmayan bir hata uygulamayı kapatmasın, kullanıcıya gösterilsin.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => BeklenmeyenHataGoster(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => BeklenmeyenHataGoster(e.ExceptionObject as Exception);
+
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+
+        // Ayarlar okunamazsa uygulama yine açılır; sorun sohbet ekranında gösterilir.
+        IChatServisi? servis = null;
+        string? ayarHatasi = null;
+        try
+        {
+            servis = new ChatServisi(GeminiAyarlari.DosyadanYukle());
+        }
+        catch (SohbetHatasi hata)
+        {
+            ayarHatasi = hata.Message;
+        }
+
+        using (servis)
+            Application.Run(new MainForm(servis, ayarHatasi));
     }
+
+    private static void BeklenmeyenHataGoster(Exception? hata) =>
+        MessageBox.Show(
+            "Beklenmeyen bir hata oluştu:\n" + (hata?.Message ?? "Bilinmeyen hata"),
+            "YMH219 Chatbot", MessageBoxButtons.OK, MessageBoxIcon.Error);
 }
