@@ -1,0 +1,20 @@
+﻿namespace YMH219Chatbot.Models;
+
+/// <summary>Kendi başlığı, kişiliği ve mesaj geçmişi olan tek bir sohbet.</summary>
+public sealed class SohbetOturumu
+{
+    /// <summary>Oturumu dosyada ve listede ayırt eden kimlik.</summary>
+    public Guid Id { get; init; } = Guid.NewGuid();
+
+    /// <summary>Sohbet listesinde görünen başlık.</summary>
+    public string Baslik { get; set; } = "Yeni sohbet";
+
+    /// <summary>Bu oturumda kullanılan kişilik (sistem talimatı).</summary>
+    public Kisilik Kisilik { get; set; } = Kisilik.Varsayilan;
+
+    /// <summary>Gemini'ye bağlam olarak gönderilen mesaj geçmişi (eskiden yeniye).</summary>
+    public List<Mesaj> Mesajlar { get; init; } = [];
+
+    /// <summary>Oturumun oluşturulduğu an.</summary>
+    public DateTime OlusturulmaZamani { get; init; } = DateTime.Now;
+}
