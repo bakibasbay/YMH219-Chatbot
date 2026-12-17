@@ -5,6 +5,12 @@
 /// <param name="SistemTalimati">Gemini'ye systemInstruction olarak gönderilen metin.</param>
 public sealed record Kisilik(string Ad, string SistemTalimati)
 {
+    /// <summary>Kullanıcının kendi yazdığı talimatla oluşturulan kişiliğin adı.</summary>
+    public const string OzelAd = "Özel";
+
+    /// <summary>Serbest metin sistem talimatıyla bir kişilik oluşturur.</summary>
+    public static Kisilik Ozel(string sistemTalimati) => new(OzelAd, sistemTalimati.Trim());
+
     /// <summary>Yeni oturumlarda kullanılan genel amaçlı kişilik.</summary>
     public static Kisilik Varsayilan { get; } = new(
         "Genel asistan",
