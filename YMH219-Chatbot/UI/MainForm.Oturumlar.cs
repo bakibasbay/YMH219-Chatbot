@@ -1,4 +1,6 @@
-﻿using YMH219Chatbot.Models;
+﻿using YMH219Chatbot.Exceptions;
+using YMH219Chatbot.Models;
+using YMH219Chatbot.Services;
 
 namespace YMH219Chatbot.UI;
 
@@ -8,6 +10,62 @@ public sealed partial class MainForm
     private const int OtomatikBaslikUzunlugu = 32;
 
     private SohbetOturumu? AktifOturum => _lstOturumlar.SelectedItem as SohbetOturumu;
+
+    /// <summary>Kayıtlı sohbetleri yükler; bozuk dosyaları atlayıp akışa ve durum çubuğuna yazar.</summary>
+    private void OturumlariYukle()
+    {
+        OturumYuklemeSonucu? sonuc = null;
+        string? yuklemeHatasi = null;
+        try
+        {
+            sonuc = _depo.TumunuYukle();
+        }
+        catch (SohbetHatasi hata)
+        {
+            yuklemeHatasi = hata.Message;
+        }
+
+        foreach (SohbetOturumu oturum in sonuc?.Oturumlar ?? [])
+            _oturumlar.Add(oturum);
+
+        if (_oturumlar.Count == 0)
+        {
+            YeniOturumEkle();
+        }
+        else
+        {
+            _lstOturumlar.SelectedIndex = 0;
+            OturumSecildi();
+            DurumYaz($"{_oturumlar.Count} kayıtlı sohbet yüklendi.", Tema.SolukMetin);
+        }
+
+        if (yuklemeHatasi is not null)
+        {
+            _gorunum.NotEkle("⚠ " + yuklemeHatasi, Tema.Kirmizi);
+            DurumYaz(yuklemeHatasi, Tema.Kirmizi);
+        }
+        else if (sonuc is { BozukDosyalar.Count: > 0 })
+        {
+            string uyari = $"{sonuc.BozukDosyalar.Count} sohbet dosyası bozuk olduğu için okunamadı ve atlandı: " +
+                           string.Join(", ", sonuc.BozukDosyalar);
+            _gorunum.NotEkle("⚠ " + uyari, Tema.Amber);
+            DurumYaz(uyari, Tema.Amber);
+        }
+    }
+
+    /// <summary>Oturumu diske yazar; yazılamazsa uyarır ama uygulamayı durdurmaz.</summary>
+    private void OturumuKaydet(SohbetOturumu oturum)
+    {
+        try
+        {
+            _depo.Kaydet(oturum);
+        }
+        catch (SohbetHatasi hata)
+        {
+            _gorunum.NotEkle("⚠ " + hata.Message, Tema.Kirmizi);
+            DurumYaz(hata.Message, Tema.Kirmizi);
+        }
+    }
 
     private void YeniOturumEkle()
     {
@@ -52,6 +110,16 @@ public sealed partial class MainForm
         if (cevap != DialogResult.Yes)
             return;
 
+        try
+        {
+            _depo.Sil(oturum.Id);
+        }
+        catch (SohbetHatasi hata)
+        {
+            DurumYaz(hata.Message, Tema.Kirmizi);
+            return;
+        }
+
         int indeks = _oturumlar.IndexOf(oturum);
         _oturumlar.Remove(oturum);
         if (_oturumlar.Count == 0)
@@ -94,6 +162,7 @@ public sealed partial class MainForm
         if (indeks >= 0)
             _oturumlar.ResetItem(indeks);
         BaslikGuncelle();
+        OturumuKaydet(oturum);
     }
 
     private void BaslikGuncelle()

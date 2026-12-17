@@ -17,19 +17,23 @@ internal static class Program
         ApplicationConfiguration.Initialize();
 
         // Ayarlar okunamazsa uygulama yine açılır; sorun sohbet ekranında gösterilir.
+        var ayarDeposu = new AyarDeposu(AyarDeposu.VarsayilanDosya);
         IChatServisi? servis = null;
         string? ayarHatasi = null;
         try
         {
-            servis = new ChatServisi(GeminiAyarlari.DosyadanYukle());
+            GeminiAyarlari ayarlar = GeminiAyarlari.DosyadanYukle();
+            ayarDeposu.Uygula(ayarlar); // Ayarlar penceresinde kaydedilen model ve sıcaklık önceliklidir.
+            servis = new ChatServisi(ayarlar);
         }
         catch (SohbetHatasi hata)
         {
             ayarHatasi = hata.Message;
         }
 
+        var depo = new OturumDeposu(OturumDeposu.VarsayilanKlasor);
         using (servis)
-            Application.Run(new MainForm(servis, ayarHatasi));
+            Application.Run(new MainForm(servis, depo, ayarDeposu, ayarHatasi));
     }
 
     private static void BeklenmeyenHataGoster(Exception? hata) =>

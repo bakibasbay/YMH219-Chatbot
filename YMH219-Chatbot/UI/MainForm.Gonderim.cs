@@ -25,6 +25,13 @@ public sealed partial class MainForm
             return;
 
         string metin = _txtMesaj.Text;
+        if (metin.Trim().Equals(TemizleKomutu, StringComparison.OrdinalIgnoreCase))
+        {
+            if (SohbetiTemizle(onayIste: true))
+                _txtMesaj.Clear();
+            _txtMesaj.Focus();
+            return;
+        }
         if (string.IsNullOrWhiteSpace(metin))
         {
             DurumYaz("Boş mesaj gönderilemez.", Tema.Amber);
@@ -127,6 +134,8 @@ public sealed partial class MainForm
         finally
         {
             _iptalKaynagi = null;
+            if (AktifOturum is { } kaydedilecek)
+                OturumuKaydet(kaydedilecek); // Her mesajdan sonra otomatik kayıt (başarısızsa geri alınmış hali).
             if (!IsDisposed)
             {
                 DugmeleriGuncelle();
@@ -161,5 +170,9 @@ public sealed partial class MainForm
         _btnYeni.Enabled = !suruyor;
         _btnAdlandir.Enabled = !suruyor;
         _btnSil.Enabled = !suruyor;
+        _btnAyarlar.Enabled = hazir;
+        _btnKisilik.Enabled = !suruyor && oturum is not null;
+        _btnDisaAktar.Enabled = !suruyor && oturum is { Mesajlar.Count: > 0 };
+        _btnTemizle.Enabled = !suruyor && oturum is { Mesajlar.Count: > 0 };
     }
 }

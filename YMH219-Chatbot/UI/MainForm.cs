@@ -13,6 +13,8 @@ public sealed partial class MainForm : Form
     private const int MaksimumMesajUzunlugu = 8000;
 
     private readonly IChatServisi? _servis;
+    private readonly OturumDeposu _depo;
+    private readonly AyarDeposu _ayarDeposu;
     private readonly string? _baslangicHatasi;
     private readonly BindingList<SohbetOturumu> _oturumlar = new();
 
@@ -20,9 +22,13 @@ public sealed partial class MainForm : Form
     private readonly Button _btnYeni = new();
     private readonly Button _btnAdlandir = new();
     private readonly Button _btnSil = new();
+    private readonly Button _btnAyarlar = new();
 
     private readonly Label _lblBaslik = new();
     private readonly Label _lblKisilik = new();
+    private readonly Button _btnKisilik = new();
+    private readonly Button _btnDisaAktar = new();
+    private readonly Button _btnTemizle = new();
     private readonly SohbetGorunumu _gorunum = new();
     private readonly TextBox _txtMesaj = new();
     private readonly Button _btnGonder = new();
@@ -37,21 +43,24 @@ public sealed partial class MainForm : Form
 
     /// <summary>Pencereyi oluşturur.</summary>
     /// <param name="servis">Sohbet servisi; ayarlar okunamadıysa null (gönderim kapalı kalır).</param>
+    /// <param name="depo">Sohbetlerin kaydedildiği depo.</param>
+    /// <param name="ayarDeposu">Model ve sıcaklık tercihlerinin kaydedildiği depo.</param>
     /// <param name="baslangicHatasi">Ayarlar okunamadıysa kullanıcıya gösterilecek mesaj.</param>
-    public MainForm(IChatServisi? servis, string? baslangicHatasi = null)
+    public MainForm(IChatServisi? servis, OturumDeposu depo, AyarDeposu ayarDeposu, string? baslangicHatasi = null)
     {
         _servis = servis;
+        _depo = depo ?? throw new ArgumentNullException(nameof(depo));
+        _ayarDeposu = ayarDeposu ?? throw new ArgumentNullException(nameof(ayarDeposu));
         _baslangicHatasi = baslangicHatasi;
 
         ArayuzuKur();
         OlaylariBagla();
-        YeniOturumEkle();
-        SayaciGuncelle();
-
         if (_baslangicHatasi is not null)
             DurumYaz("Ayarlar okunamadı: mesaj gönderilemez.", Tema.Kirmizi);
         else
             DurumYaz("Hazır", Tema.SolukMetin);
+        OturumlariYukle();
+        SayaciGuncelle();
     }
 
     /// <inheritdoc />
@@ -172,8 +181,16 @@ public sealed partial class MainForm : Form
         altDugmeler.Controls.Add(_btnAdlandir, 0, 0);
         altDugmeler.Controls.Add(_btnSil, 1, 0);
 
+        var ayarKutusu = new Panel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(0, 8, 0, 0) };
+        _btnAyarlar.Name = "btnAyarlar";
+        _btnAyarlar.Text = "⚙  Ayarlar (model, sıcaklık)";
+        _btnAyarlar.Dock = DockStyle.Fill;
+        Tema.DugmeBicimle(_btnAyarlar, Tema.Kenar, Tema.Metin);
+        ayarKutusu.Controls.Add(_btnAyarlar);
+
         panel.Controls.Add(_lstOturumlar);
         panel.Controls.Add(altDugmeler);
+        panel.Controls.Add(ayarKutusu);
         panel.Controls.Add(bosluk);
         panel.Controls.Add(_btnYeni);
         panel.Controls.Add(lblSohbetler);
@@ -197,6 +214,25 @@ public sealed partial class MainForm : Form
         _lblKisilik.Font = Tema.KucukYazi;
         _lblKisilik.ForeColor = Tema.SolukMetin;
 
+        // Başlık alanı: solda sohbet adı ve kişilik, sağda sohbete ait işlemler.
+        var ustPanel = new Panel { Dock = DockStyle.Top, Height = 58 };
+        var basliklar = new Panel { Dock = DockStyle.Fill };
+        basliklar.Controls.Add(_lblKisilik);
+        basliklar.Controls.Add(_lblBaslik);
+
+        var islemler = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right, Width = 470, FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false, Padding = new Padding(0, 10, 0, 0)
+        };
+        UstDugmeHazirla(_btnKisilik, "btnKisilik", "Kişiliği değiştir", 140, Tema.Metin);
+        UstDugmeHazirla(_btnDisaAktar, "btnDisaAktar", "Dışa aktar", 110, Tema.Metin);
+        UstDugmeHazirla(_btnTemizle, "btnTemizle", "Sohbeti temizle", 140, Tema.Amber);
+        islemler.Controls.AddRange([_btnKisilik, _btnDisaAktar, _btnTemizle]);
+
+        ustPanel.Controls.Add(basliklar);
+        ustPanel.Controls.Add(islemler);
+
         var cizgi = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Tema.Kenar };
 
         var gorunumKutusu = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 12, 0, 8) };
@@ -208,9 +244,17 @@ public sealed partial class MainForm : Form
         panel.Controls.Add(gorunumKutusu);
         panel.Controls.Add(AltPaneliKur());
         panel.Controls.Add(cizgi);
-        panel.Controls.Add(_lblKisilik);
-        panel.Controls.Add(_lblBaslik);
+        panel.Controls.Add(ustPanel);
         return panel;
+    }
+
+    private static void UstDugmeHazirla(Button dugme, string ad, string metin, int genislik, Color yazi)
+    {
+        dugme.Name = ad;
+        dugme.Text = metin;
+        dugme.Size = new Size(genislik, 34);
+        dugme.Margin = new Padding(8, 0, 0, 0);
+        Tema.DugmeBicimle(dugme, Tema.Kenar, yazi);
     }
 
     private Panel AltPaneliKur()
@@ -300,6 +344,10 @@ public sealed partial class MainForm : Form
         _btnYeni.Click += (_, _) => YeniOturumEkle();
         _btnAdlandir.Click += (_, _) => YenidenAdlandir();
         _btnSil.Click += (_, _) => OturumuSil();
+        _btnAyarlar.Click += (_, _) => AyarlariAc();
+        _btnKisilik.Click += (_, _) => KisilikDegistir();
+        _btnDisaAktar.Click += (_, _) => DisaAktar();
+        _btnTemizle.Click += (_, _) => SohbetiTemizle(onayIste: true);
 
         _btnGonder.Click += async (_, _) => await MesajGonderAsync();
         _btnDurdur.Click += (_, _) => Durdur();
@@ -322,7 +370,9 @@ public sealed partial class MainForm : Form
 
     private void DurumCubugunuGuncelle()
     {
-        _lblModel.Text = _servis is null ? "Model: —" : $"Model: {_servis.Ayarlar.Model}";
+        _lblModel.Text = _servis is null
+            ? "Model: —"
+            : $"Model: {_servis.Ayarlar.Model}  ·  Sıcaklık: {_servis.Ayarlar.Sicaklik.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))}";
         int sayi = AktifOturum?.Mesajlar.Count ?? 0;
         _lblMesajSayisi.Text = $"Bu sohbette {sayi} mesaj";
     }
