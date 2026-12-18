@@ -12,7 +12,17 @@ namespace YMH219Chatbot.UI;
 internal sealed class SohbetGorunumu : RichTextBox
 {
     private const int WmSetRedraw = 0x000B;
+    private const int WmVScroll = 0x0115;
+    private const int SbBottom = 7;
     private const int EmReplaceSel = 0x00C2;
+    private const int EmGetScrollPos = 0x04DD;
+    private const int EmSetScrollPos = 0x04DE;
+
+    /// <summary>Akan parçaların ekrana toplu yazılma aralığı (ms).</summary>
+    private const int YazmaAraligi = 60;
+
+    /// <summary>En alta bu kadar piksel yakınken kullanıcı "en altta" sayılır.</summary>
+    private const int AltPayi = 30;
 
     private static readonly Regex SatirIciDesen = new(@"(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*)", RegexOptions.Compiled);
     private static readonly Regex BaslikDeseni = new(@"^\s{0,3}#{1,6}\s+(.*)$", RegexOptions.Compiled);
@@ -20,6 +30,8 @@ internal sealed class SohbetGorunumu : RichTextBox
 
     private const int CanliKodGenisligi = 50;
 
+    private readonly System.Windows.Forms.Timer _yazmaZamanlayici = new() { Interval = YazmaAraligi };
+    private readonly StringBuilder _bekleyen = new();
     private readonly StringBuilder _canliSatir = new();
     private int _canliBaslangic = -1;
     private int _canliSatirBaslangici;
@@ -37,11 +49,13 @@ internal sealed class SohbetGorunumu : RichTextBox
         HideSelection = true;
         DetectUrls = false;
         TabStop = false;
+        _yazmaZamanlayici.Tick += (_, _) => BekleyeniYaz();
     }
 
     /// <summary>Görünümü verilen mesajlarla baştan çizer.</summary>
     public void MesajlariGoster(IEnumerable<Mesaj> mesajlar)
     {
+        AkisiDurdur();
         TopluGuncelle(() =>
         {
             Clear();
@@ -52,35 +66,56 @@ internal sealed class SohbetGorunumu : RichTextBox
                 BicimliYaz(mesaj.Metin);
                 Yaz("\n", Tema.Yazi, Tema.Metin);
             }
-        });
-        SonaKaydir();
+        }, sonaGit: true);
     }
 
     /// <summary>Tek bir mesajı akışın sonuna biçimli olarak ekler.</summary>
     public void MesajEkle(Mesaj mesaj)
     {
-        BaslikYaz(mesaj.Rol, mesaj.Zaman);
-        BicimliYaz(mesaj.Metin);
-        Yaz("\n", Tema.Yazi, Tema.Metin);
-        SonaKaydir();
+        TopluGuncelle(() =>
+        {
+            BaslikYaz(mesaj.Rol, mesaj.Zaman);
+            BicimliYaz(mesaj.Metin);
+            Yaz("\n", Tema.Yazi, Tema.Metin);
+        }, sonaGit: true);
     }
 
     /// <summary>"Asistan" başlığını yazar; ardından gelen parçalar <see cref="AkisEkle"/> ile eklenir.</summary>
     public void AsistanBaslat()
     {
-        BaslikYaz(Rol.Model, DateTime.Now);
+        AkisiDurdur();
+        TopluGuncelle(() => BaslikYaz(Rol.Model, DateTime.Now), sonaGit: true);
         _canliBaslangic = TextLength;
         _canliSatirBaslangici = TextLength;
         _canliSatir.Clear();
         _canliKodBlogunda = false;
-        SonaKaydir();
+        _yazmaZamanlayici.Start();
+    }
+
+    /// <summary>Akan yanıtın bir parçasını sıraya alır; parçalar kısa aralıklarla topluca ekrana yazılır.</summary>
+    public void AkisEkle(string parca) => _bekleyen.Append(parca);
+
+    /// <summary>Sıradaki parçaları tek çizimde ekrana yazar.</summary>
+    private void BekleyeniYaz()
+    {
+        if (_bekleyen.Length == 0)
+            return;
+        string metin = _bekleyen.ToString();
+        _bekleyen.Clear();
+        TopluGuncelle(() => CanliYaz(metin));
+    }
+
+    private void AkisiDurdur()
+    {
+        _yazmaZamanlayici.Stop();
+        _bekleyen.Clear();
     }
 
     /// <summary>
-    /// Akan yanıtın bir parçasını ekler. Tamamlanan her satır hemen biçimlendirilir;
+    /// Metni canlı yanıtın sonuna ekler. Yalnızca tamamlanan satır biçimlendirilir;
     /// yarım satır düz yazılır (kod bloğu içindeyse Consolas ve gri zeminle).
     /// </summary>
-    public void AkisEkle(string parca)
+    private void CanliYaz(string parca)
     {
         string[] satirlar = parca.Split('\n');
         for (int i = 0; i < satirlar.Length; i++)
@@ -89,13 +124,13 @@ internal sealed class SohbetGorunumu : RichTextBox
                 CanliSatiriBitir();
             if (satirlar[i].Length == 0)
                 continue;
+            bool satirBasi = _canliSatir.Length == 0;
             _canliSatir.Append(satirlar[i]);
             if (_canliKodBlogunda)
-                Yaz(satirlar[i], Tema.KodYazi, Tema.KodMetin, Tema.KodZemin);
+                Yaz((satirBasi ? " " : string.Empty) + satirlar[i], Tema.KodYazi, Tema.KodMetin, Tema.KodZemin);
             else
                 Yaz(satirlar[i], Tema.Yazi, Tema.Metin);
         }
-        SonaKaydir();
     }
 
     /// <summary>Düz yazılmış son satırı silip biçimli haliyle yeniden yazar.</summary>
@@ -111,6 +146,9 @@ internal sealed class SohbetGorunumu : RichTextBox
             string dil = satir.Trim().TrimStart('`').Trim();
             if (_canliKodBlogunda && dil.Length > 0)
                 Yaz($" {dil}\n", Tema.KucukYazi, Tema.SolukMetin);
+            // Üst ve alt boşluk satırı: yanıt bitince yükseklik değişmesin.
+            Yaz(new string(' ', CanliKodGenisligi + 1), Tema.KodYazi, Tema.KodMetin, Tema.KodZemin);
+            Yaz("\n", Tema.KodYazi, Tema.Metin);
         }
         else if (_canliKodBlogunda)
         {
@@ -127,6 +165,7 @@ internal sealed class SohbetGorunumu : RichTextBox
     /// <summary>Akış bitince düz yazılan yanıtı kod blokları ve vurgularla yeniden biçimlendirir.</summary>
     public void AsistanBitir(string tamYanit)
     {
+        AkisiDurdur();
         if (_canliBaslangic < 0)
             return;
         int baslangic = _canliBaslangic;
@@ -137,14 +176,20 @@ internal sealed class SohbetGorunumu : RichTextBox
             BicimliYaz(tamYanit);
             Yaz("\n", Tema.Yazi, Tema.Metin);
         });
-        SonaKaydir();
     }
 
     /// <summary>Akışa italik bir sistem notu ekler (ör. gri "Yanıt durduruldu", kırmızı hata).</summary>
     public void NotEkle(string not, Color renk)
     {
-        Yaz(not + "\n\n", Tema.NotYazi, renk);
-        SonaKaydir();
+        TopluGuncelle(() => Yaz(not + "\n\n", Tema.NotYazi, renk), sonaGit: true);
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _yazmaZamanlayici.Dispose();
+        base.Dispose(disposing);
     }
 
     private void BaslikYaz(Rol rol, DateTime zaman)
@@ -265,20 +310,29 @@ internal sealed class SohbetGorunumu : RichTextBox
         SelectedText = metin;
     }
 
-    private void SonaKaydir()
+    /// <summary>Kaydırma çubuğu en altta (ya da çok yakınında) mı?</summary>
+    private bool EnAltta()
     {
-        Select(TextLength, 0);
-        ScrollToCaret();
+        var bilgi = new KaydirmaBilgisi { Boyut = Marshal.SizeOf<KaydirmaBilgisi>(), Maske = SifTumu };
+        return !GetScrollInfo(Handle, SbVert, ref bilgi) || bilgi.Konum + bilgi.Sayfa >= bilgi.EnCok - AltPayi;
     }
 
-    /// <summary>Çok sayıda ekleme yapılırken titremeyi önlemek için çizimi geçici olarak durdurur.</summary>
-    private void TopluGuncelle(Action islem)
+    /// <summary>
+    /// Değişikliği çizim kapalıyken yapar. Kullanıcı en alttaysa (ya da <paramref name="sonaGit"/> verilmişse)
+    /// sona iner; yukarıda eski mesajları okuyorsa kaydırma konumu ve seçimi korunur.
+    /// </summary>
+    private void TopluGuncelle(Action islem, bool sonaGit = false)
     {
         if (!IsHandleCreated)
         {
             islem();
             return;
         }
+        bool altta = sonaGit || EnAltta();
+        int secimBaslangici = SelectionStart;
+        int secimUzunlugu = SelectionLength;
+        Point konum = default;
+        SendMessage(Handle, EmGetScrollPos, IntPtr.Zero, ref konum);
         SendMessage(Handle, WmSetRedraw, IntPtr.Zero, IntPtr.Zero);
         try
         {
@@ -286,6 +340,12 @@ internal sealed class SohbetGorunumu : RichTextBox
         }
         finally
         {
+            if (secimUzunlugu > 0 && !sonaGit)
+                Select(secimBaslangici, secimUzunlugu);
+            if (altta)
+                SendMessage(Handle, WmVScroll, new IntPtr(SbBottom), IntPtr.Zero);
+            else
+                SendMessage(Handle, EmSetScrollPos, IntPtr.Zero, ref konum);
             SendMessage(Handle, WmSetRedraw, new IntPtr(1), IntPtr.Zero);
             Invalidate();
         }
@@ -305,6 +365,28 @@ internal sealed class SohbetGorunumu : RichTextBox
 
     [DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr SendMessage(IntPtr pencere, int mesaj, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr pencere, int mesaj, IntPtr wParam, ref Point konum);
+
+    private const int SbVert = 1;
+    private const int SifTumu = 0x17;
+
+    [DllImport("user32.dll")]
+    private static extern bool GetScrollInfo(IntPtr pencere, int cubuk, ref KaydirmaBilgisi bilgi);
+
+    /// <summary>Win32 SCROLLINFO yapısı.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KaydirmaBilgisi
+    {
+        public int Boyut;
+        public int Maske;
+        public int EnAz;
+        public int EnCok;
+        public int Sayfa;
+        public int Konum;
+        public int IzlemeKonumu;
+    }
 
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessage(IntPtr pencere, int mesaj, IntPtr wParam, string lParam);
