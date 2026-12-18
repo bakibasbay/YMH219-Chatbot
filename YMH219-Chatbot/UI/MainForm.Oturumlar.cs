@@ -9,6 +9,7 @@ public sealed partial class MainForm
 {
     private const int OtomatikBaslikUzunlugu = 32;
 
+    /// <summary>Listede seçili sohbet.</summary>
     private SohbetOturumu? AktifOturum => _lstOturumlar.SelectedItem as SohbetOturumu;
 
     /// <summary>Kayıtlı sohbetleri yükler; bozuk dosyaları atlayıp akışa ve durum çubuğuna yazar.</summary>
@@ -51,6 +52,12 @@ public sealed partial class MainForm
             _gorunum.NotEkle("⚠ " + uyari, Tema.Amber);
             DurumYaz(uyari, Tema.Amber);
         }
+
+        if (_baslangicUyarisi is not null)
+        {
+            _gorunum.NotEkle("⚠ " + _baslangicUyarisi, Tema.Amber);
+            DurumYaz(_baslangicUyarisi, Tema.Amber);
+        }
     }
 
     /// <summary>Oturumu diske yazar; yazılamazsa uyarır ama uygulamayı durdurmaz.</summary>
@@ -67,6 +74,7 @@ public sealed partial class MainForm
         }
     }
 
+    /// <summary>Listenin başına boş bir sohbet ekleyip seçer.</summary>
     private void YeniOturumEkle()
     {
         _oturumlar.Insert(0, new SohbetOturumu());
@@ -75,6 +83,7 @@ public sealed partial class MainForm
         _txtMesaj.Focus();
     }
 
+    /// <summary>Seçilen sohbeti servise bildirir ve ekranı ona göre yeniler.</summary>
     private void OturumSecildi()
     {
         SohbetOturumu? oturum = AktifOturum;
@@ -98,6 +107,7 @@ public sealed partial class MainForm
             _gorunum.NotEkle("⚠ " + _baslangicHatasi, Tema.Kirmizi);
     }
 
+    /// <summary>Onay alarak seçili sohbeti listeden ve diskten siler.</summary>
     private void OturumuSil()
     {
         SohbetOturumu? oturum = AktifOturum;
@@ -132,6 +142,7 @@ public sealed partial class MainForm
         DurumYaz("Sohbet silindi.", Tema.SolukMetin);
     }
 
+    /// <summary>Seçili sohbete yeni ad verdirir.</summary>
     private void YenidenAdlandir()
     {
         SohbetOturumu? oturum = AktifOturum;

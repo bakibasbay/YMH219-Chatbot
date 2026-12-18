@@ -16,6 +16,7 @@ public sealed partial class MainForm : Form
     private readonly OturumDeposu _depo;
     private readonly AyarDeposu _ayarDeposu;
     private readonly string? _baslangicHatasi;
+    private readonly string? _baslangicUyarisi;
     private readonly BindingList<SohbetOturumu> _oturumlar = new();
 
     private readonly ListBox _lstOturumlar = new();
@@ -46,20 +47,21 @@ public sealed partial class MainForm : Form
     /// <param name="depo">Sohbetlerin kaydedildiği depo.</param>
     /// <param name="ayarDeposu">Model ve sıcaklık tercihlerinin kaydedildiği depo.</param>
     /// <param name="baslangicHatasi">Ayarlar okunamadıysa kullanıcıya gösterilecek mesaj.</param>
-    public MainForm(IChatServisi? servis, OturumDeposu depo, AyarDeposu ayarDeposu, string? baslangicHatasi = null)
+    /// <param name="baslangicUyarisi">Gönderimi engellemeyen açılış uyarısı (ör. bozuk tercih dosyası).</param>
+    public MainForm(IChatServisi? servis, OturumDeposu depo, AyarDeposu ayarDeposu, string? baslangicHatasi, string? baslangicUyarisi)
     {
         _servis = servis;
         _depo = depo ?? throw new ArgumentNullException(nameof(depo));
         _ayarDeposu = ayarDeposu ?? throw new ArgumentNullException(nameof(ayarDeposu));
         _baslangicHatasi = baslangicHatasi;
+        _baslangicUyarisi = baslangicUyarisi;
 
         ArayuzuKur();
         OlaylariBagla();
+        DurumYaz("Hazır", Tema.SolukMetin);
+        OturumlariYukle();
         if (_baslangicHatasi is not null)
             DurumYaz("Ayarlar okunamadı: mesaj gönderilemez.", Tema.Kirmizi);
-        else
-            DurumYaz("Hazır", Tema.SolukMetin);
-        OturumlariYukle();
         SayaciGuncelle();
     }
 
@@ -222,7 +224,7 @@ public sealed partial class MainForm : Form
 
         var islemler = new FlowLayoutPanel
         {
-            Dock = DockStyle.Right, Width = 470, FlowDirection = FlowDirection.LeftToRight,
+            Dock = DockStyle.Right, Width = 414, FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false, Padding = new Padding(0, 10, 0, 0)
         };
         UstDugmeHazirla(_btnKisilik, "btnKisilik", "Kişiliği değiştir", 140, Tema.Metin);
@@ -294,7 +296,7 @@ public sealed partial class MainForm : Form
         };
         _lblSayac.Name = "lblSayac";
         _lblSayac.Dock = DockStyle.Right;
-        _lblSayac.Width = 120;
+        _lblSayac.Width = 240;
         _lblSayac.TextAlign = ContentAlignment.BottomRight;
         _lblSayac.Font = Tema.KucukYazi;
         altBilgi.Controls.Add(lblIpucu);
@@ -355,11 +357,14 @@ public sealed partial class MainForm : Form
         _txtMesaj.TextChanged += (_, _) => SayaciGuncelle();
     }
 
+    /// <summary>Karakter sayacını yazar; sınır dolunca mesajın kesildiğini belirtir.</summary>
     private void SayaciGuncelle()
     {
         int uzunluk = _txtMesaj.TextLength;
-        _lblSayac.Text = $"{uzunluk:N0} / {MaksimumMesajUzunlugu:N0}";
-        _lblSayac.ForeColor = uzunluk >= MaksimumMesajUzunlugu * 0.9 ? Tema.Amber : Tema.SolukMetin;
+        bool sinirda = uzunluk >= MaksimumMesajUzunlugu;
+        string sayac = $"{uzunluk.ToString("N0", Turkce)} / {MaksimumMesajUzunlugu.ToString("N0", Turkce)}";
+        _lblSayac.Text = sinirda ? "Sınır doldu, fazlası alınmaz · " + sayac : sayac;
+        _lblSayac.ForeColor = sinirda ? Tema.Kirmizi : uzunluk >= MaksimumMesajUzunlugu * 0.9 ? Tema.Amber : Tema.SolukMetin;
     }
 
     private void DurumYaz(string metin, Color renk)
@@ -372,7 +377,7 @@ public sealed partial class MainForm : Form
     {
         _lblModel.Text = _servis is null
             ? "Model: —"
-            : $"Model: {_servis.Ayarlar.Model}  ·  Sıcaklık: {_servis.Ayarlar.Sicaklik.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))}";
+            : $"Model: {_servis.Ayarlar.Model}  ·  Sıcaklık: {_servis.Ayarlar.Sicaklik.ToString("0.0", Turkce)}";
         int sayi = AktifOturum?.Mesajlar.Count ?? 0;
         _lblMesajSayisi.Text = $"Bu sohbette {sayi} mesaj";
     }

@@ -24,13 +24,14 @@ public sealed class AyarDeposu
     public string DosyaYolu { get; }
 
     /// <summary>
-    /// Kayıtlı model ve sıcaklığı ayarlara uygular. Dosya yoksa ya da bozuksa ayarlara dokunmaz ve false döner.
+    /// Kayıtlı model ve sıcaklığı ayarlara uygular. Dosya bozuksa ayarlara dokunmaz ve false döner;
+    /// dosyanın hiç olmaması hata değildir.
     /// </summary>
     public bool Uygula(GeminiAyarlari ayarlar)
     {
         ArgumentNullException.ThrowIfNull(ayarlar);
         if (!File.Exists(DosyaYolu))
-            return false;
+            return true;
         try
         {
             using JsonDocument belge = JsonDocument.Parse(File.ReadAllText(DosyaYolu));

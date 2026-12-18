@@ -4,6 +4,7 @@ using YMH219Chatbot.UI;
 
 namespace YMH219Chatbot;
 
+/// <summary>Uygulamanın giriş noktası: servisleri kurar ve ana pencereyi açar.</summary>
 internal static class Program
 {
     [STAThread]
@@ -20,10 +21,13 @@ internal static class Program
         var ayarDeposu = new AyarDeposu(AyarDeposu.VarsayilanDosya);
         IChatServisi? servis = null;
         string? ayarHatasi = null;
+        string? tercihUyarisi = null;
         try
         {
             GeminiAyarlari ayarlar = GeminiAyarlari.DosyadanYukle();
-            ayarDeposu.Uygula(ayarlar); // Ayarlar penceresinde kaydedilen model ve sıcaklık önceliklidir.
+            // Ayarlar penceresinde kaydedilen model ve sıcaklık önceliklidir.
+            if (!ayarDeposu.Uygula(ayarlar))
+                tercihUyarisi = "Kayıtlı model ve sıcaklık okunamadı (ayarlar.json bozuk); appsettings.json değerleri kullanılıyor.";
             servis = new ChatServisi(ayarlar);
         }
         catch (SohbetHatasi hata)
@@ -33,7 +37,7 @@ internal static class Program
 
         var depo = new OturumDeposu(OturumDeposu.VarsayilanKlasor);
         using (servis)
-            Application.Run(new MainForm(servis, depo, ayarDeposu, ayarHatasi));
+            Application.Run(new MainForm(servis, depo, ayarDeposu, ayarHatasi, tercihUyarisi));
     }
 
     private static void BeklenmeyenHataGoster(Exception? hata) =>
