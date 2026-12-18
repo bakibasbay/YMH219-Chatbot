@@ -101,8 +101,8 @@ public sealed partial class MainForm
         }
     }
 
-    /// <summary>Aktif sohbetin geçmişini siler. Onay verilmezse false döner.</summary>
-    private bool SohbetiTemizle(bool onayIste)
+    /// <summary>Onay alarak aktif sohbetin geçmişini siler. Onay verilmezse false döner.</summary>
+    private bool SohbetiTemizle()
     {
         SohbetOturumu? oturum = AktifOturum;
         if (oturum is null || GonderimSuruyor)
@@ -113,17 +113,14 @@ public sealed partial class MainForm
             return true;
         }
 
-        if (onayIste)
+        DialogResult cevap = MessageBox.Show(this,
+            $"\"{oturum.Baslik}\" sohbetindeki {oturum.Mesajlar.Count} mesaj silinsin mi?\n" +
+            "Asistan önceki konuşmayı artık hatırlamaz. Sohbetin adı ve kişiliği korunur.",
+            "Sohbeti temizle", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (cevap != DialogResult.Yes)
         {
-            DialogResult cevap = MessageBox.Show(this,
-                $"\"{oturum.Baslik}\" sohbetindeki {oturum.Mesajlar.Count} mesaj silinsin mi?\n" +
-                "Asistan önceki konuşmayı artık hatırlamaz. Sohbetin adı ve kişiliği korunur.",
-                "Sohbeti temizle", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-            if (cevap != DialogResult.Yes)
-            {
-                DurumYaz("Temizleme iptal edildi.", Tema.SolukMetin);
-                return false;
-            }
+            DurumYaz("Temizleme iptal edildi.", Tema.SolukMetin);
+            return false;
         }
 
         if (_servis is not null)
@@ -141,6 +138,7 @@ public sealed partial class MainForm
         return true;
     }
 
+    /// <summary>Sohbet başlığından Windows'un kabul ettiği bir dosya adı üretir.</summary>
     private static string GuvenliDosyaAdi(string baslik)
     {
         char[] gecersiz = Path.GetInvalidFileNameChars();

@@ -349,7 +349,7 @@ public sealed partial class MainForm : Form
         _btnAyarlar.Click += (_, _) => AyarlariAc();
         _btnKisilik.Click += (_, _) => KisilikDegistir();
         _btnDisaAktar.Click += (_, _) => DisaAktar();
-        _btnTemizle.Click += (_, _) => SohbetiTemizle(onayIste: true);
+        _btnTemizle.Click += (_, _) => SohbetiTemizle();
 
         _btnGonder.Click += async (_, _) => await MesajGonderAsync();
         _btnDurdur.Click += (_, _) => Durdur();

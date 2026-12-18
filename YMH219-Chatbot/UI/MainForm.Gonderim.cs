@@ -18,6 +18,7 @@ public sealed partial class MainForm
 
     private bool GonderimSuruyor => _iptalKaynagi is not null;
 
+    /// <summary>Kutudaki mesajı gönderir; /temizle komutunu ve boş mesajı burada ayırır.</summary>
     private async Task MesajGonderAsync()
     {
         SohbetOturumu? oturum = AktifOturum;
@@ -27,7 +28,7 @@ public sealed partial class MainForm
         string metin = _txtMesaj.Text;
         if (metin.Trim().Equals(TemizleKomutu, StringComparison.OrdinalIgnoreCase))
         {
-            if (SohbetiTemizle(onayIste: true))
+            if (SohbetiTemizle())
                 _txtMesaj.Clear();
             _txtMesaj.Focus();
             return;
@@ -55,6 +56,7 @@ public sealed partial class MainForm
             _txtMesaj.Focus();
     }
 
+    /// <summary>Son soruya yeni bir yanıt ister.</summary>
     private async Task YenidenOlusturAsync()
     {
         SohbetOturumu? oturum = AktifOturum;
@@ -67,6 +69,7 @@ public sealed partial class MainForm
         await YanitiAkitAsync(iptal => _servis.SonYanitiYenidenOlusturAsync(iptal), yenidenOlusturma: true);
     }
 
+    /// <summary>Akan yanıtı iptal eder.</summary>
     private void Durdur()
     {
         if (_iptalKaynagi is { IsCancellationRequested: false } kaynak)
@@ -109,6 +112,8 @@ public sealed partial class MainForm
 
             _gorunum.AsistanBitir(tamYanit.ToString());
             DurumYaz($"Yanıt tamamlandı ({sure.Elapsed.TotalSeconds:0.0} sn).", Tema.SolukMetin);
+            if (AktifOturum is { } oturum)
+                OturumuKaydet(oturum); // Başarısız gönderimde geçmiş değişmediği için kayda gerek yok.
             return true;
         }
         catch (OperationCanceledException)
@@ -123,7 +128,9 @@ public sealed partial class MainForm
         }
         catch (SohbetHatasi hata)
         {
-            HataGoster(hata.Message);
+            // Bu iki durumda nedeni yalnızca Gemini'nin kendi açıklaması gösterir.
+            bool ayrintiGerekli = hata.Neden is HataNedeni.GecersizIstek or HataNedeni.Bilinmeyen;
+            HataGoster(ayrintiGerekli && hata.Ayrinti is not null ? $"{hata.Message} Ayrıntı: {hata.Ayrinti}" : hata.Message);
             return false;
         }
         catch (Exception hata) when (hata is InvalidOperationException or HttpRequestException or IOException)
@@ -134,8 +141,6 @@ public sealed partial class MainForm
         finally
         {
             _iptalKaynagi = null;
-            if (AktifOturum is { } kaydedilecek)
-                OturumuKaydet(kaydedilecek); // Her mesajdan sonra otomatik kayıt (başarısızsa geri alınmış hali).
             if (!IsDisposed)
             {
                 DugmeleriGuncelle();
