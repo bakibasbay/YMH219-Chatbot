@@ -80,7 +80,6 @@ internal sealed class KisilikForm : Form
         Tema.DugmeBicimle(btnIptal, Tema.Kenar, Tema.Metin);
 
         Controls.AddRange([lblSablon, _cmbSablon, lblTalimat, _txtTalimat, lblIpucu, _btnKaydet, btnIptal]);
-        AcceptButton = null; // Enter talimat kutusunda yeni satır açsın.
         CancelButton = btnIptal;
 
         MevcutuGoster(mevcut);

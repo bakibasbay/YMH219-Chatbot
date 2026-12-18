@@ -11,15 +11,6 @@ public interface IChatServisi : IDisposable
     /// <summary>Model, sıcaklık ve bağlantı ayarları.</summary>
     GeminiAyarlari Ayarlar { get; }
 
-    /// <summary>Mesajların gönderildiği oturum; henüz seçilmediyse null.</summary>
-    SohbetOturumu? AktifOturum { get; }
-
-    /// <summary>Aktif oturumun mesaj geçmişi (salt okunur görünüm).</summary>
-    IReadOnlyList<Mesaj> Gecmis { get; }
-
-    /// <summary>Bir yanıt şu anda akıyorsa true.</summary>
-    bool GonderimSuruyor { get; }
-
     /// <summary>Sonraki mesajların gideceği oturumu seçer. Yanıt sürerken çağrılamaz.</summary>
     void OturumSec(SohbetOturumu oturum);
 

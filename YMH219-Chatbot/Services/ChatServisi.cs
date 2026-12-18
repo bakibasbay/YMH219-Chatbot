@@ -38,15 +38,8 @@ public sealed class ChatServisi : IChatServisi
     /// <inheritdoc />
     public GeminiAyarlari Ayarlar { get; }
 
-    /// <inheritdoc />
-    public SohbetOturumu? AktifOturum => _aktifOturum;
-
-    /// <inheritdoc />
-    public IReadOnlyList<Mesaj> Gecmis =>
-        _aktifOturum is null ? Array.Empty<Mesaj>() : _aktifOturum.Mesajlar.AsReadOnly();
-
-    /// <inheritdoc />
-    public bool GonderimSuruyor => Volatile.Read(ref _gonderimSuruyor) == 1;
+    /// <summary>Bir yanıt şu anda akıyorsa true.</summary>
+    private bool GonderimSuruyor => Volatile.Read(ref _gonderimSuruyor) == 1;
 
     /// <inheritdoc />
     public void OturumSec(SohbetOturumu oturum)
@@ -247,8 +240,7 @@ public sealed class ChatServisi : IChatServisi
             if (kok.TryGetProperty("error", out JsonElement hata))
             {
                 string? ayrinti = hata.TryGetProperty("message", out JsonElement m) ? m.GetString() : null;
-                int kod = hata.TryGetProperty("code", out JsonElement k) && k.TryGetInt32(out int sayi) ? sayi : 500;
-                throw new SohbetHatasi(HataNedeni.SunucuHatasi, "Gemini yanıt verirken bir hata bildirdi. Tekrar deneyin.", kod, ayrinti);
+                throw new SohbetHatasi(HataNedeni.SunucuHatasi, "Gemini yanıtı yarıda kesti (sunucu yoğun olabilir). Biraz sonra tekrar deneyin.", ayrinti: ayrinti);
             }
 
             if (kok.TryGetProperty("promptFeedback", out JsonElement geriBildirim) &&
@@ -350,7 +342,7 @@ public sealed class ChatServisi : IChatServisi
             >= 500 => (HataNedeni.SunucuHatasi, $"Gemini sunucusunda geçici bir sorun var ({kod}). Biraz sonra tekrar deneyin."),
             _ => (HataNedeni.Bilinmeyen, $"Gemini beklenmeyen bir yanıt verdi ({kod}).")
         };
-        return new SohbetHatasi(neden, mesaj, kod, ayrinti);
+        return new SohbetHatasi(neden, mesaj, ayrinti: ayrinti);
     }
 
     /// <summary>{"error":{"message":"..."}} biçimindeki gövdeden açıklamayı alır; çözülemezse null döner.</summary>

@@ -17,10 +17,9 @@ public static class DisaAktarici
             : DisaAktarmaBicimi.Metin;
 
     /// <summary>Sohbetin dışa aktarılmış metnini üretir.</summary>
-    public static string Olustur(SohbetOturumu oturum, DisaAktarmaBicimi bicim, DateTime? simdi = null)
+    private static string Olustur(SohbetOturumu oturum, DisaAktarmaBicimi bicim)
     {
-        ArgumentNullException.ThrowIfNull(oturum);
-        string tarih = Zaman(simdi ?? DateTime.Now);
+        string tarih = Zaman(DateTime.Now);
         return bicim == DisaAktarmaBicimi.Markdown ? MarkdownOlustur(oturum, tarih) : MetinOlustur(oturum, tarih);
     }
 
