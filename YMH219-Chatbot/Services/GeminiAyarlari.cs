@@ -22,6 +22,8 @@ public sealed class GeminiAyarlari
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new ArgumentException("API anahtarı boş olamaz.");
+        if (apiKey.Trim().Any(c => c is <= ' ' or > '~'))
+            throw new ArgumentException("API anahtarı boşluk, satır sonu ya da Türkçe harf içeremez. Anahtarı yeniden kopyalayın.");
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? adres) ||
             (adres.Scheme != Uri.UriSchemeHttps && adres.Scheme != Uri.UriSchemeHttp))
             throw new ArgumentException("Endpoint geçerli bir http/https adresi olmalıdır.");
@@ -62,8 +64,8 @@ public sealed class GeminiAyarlari
         get => _sicaklik;
         set
         {
-            if (double.IsNaN(value) || value < 0 || value > 2)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Sıcaklık 0 ile 2 arasında olmalıdır.");
+            if (value is not (>= 0 and <= 2))
+                throw new ArgumentException("Sıcaklık 0 ile 2 arasında olmalıdır.");
             _sicaklik = value;
         }
     }
@@ -99,7 +101,7 @@ public sealed class GeminiAyarlari
 
             string endpoint = MetinOku(bolum, "Endpoint");
             double saniye = SayiOku(bolum, "TimeoutSeconds", VarsayilanZamanAsimiSaniye);
-            if (saniye < 5 || saniye > 600)
+            if (saniye is not (>= 5 and <= 600))
                 throw AyarHatasi("TimeoutSeconds 5 ile 600 saniye arasında olmalıdır.");
             double sicaklik = SayiOku(bolum, "Temperature", VarsayilanSicaklik);
 
